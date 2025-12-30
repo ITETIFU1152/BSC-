@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>极简公平抽奖器</title>
+    <style>
+        
+        :root {
+            --bg-color: #f7f7f7;
+            --card-bg: #ffffff;
+            --text-main: #222222;
+            --text-secondary: #999999;
+            --accent-color: #000000; 
+            --border-color: #eeeeee;
+        }
+
+        body {
+            font-family: -apple-system, "Noto Sans SC", "Helvetica Neue", Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        .container {
+            width: 95%;
+            max-width: 550px;
+            background: var(--card-bg);
+            padding: 40px;
+            border-radius: 16px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.03);
+        }
+
+        h1 {
+            font-weight: 600;
+            font-size: 22px;
+            margin-bottom: 30px;
+            text-align: center;
+            letter-spacing: 1px;
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        textarea {
+            width: 100%;
+            height: 160px;
+            padding: 15px;
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            resize: none;
+            box-sizing: border-box;
+            font-size: 15px;
+            line-height: 1.6;
+            transition: all 0.3s ease;
+            outline: none;
+            background-color: #fafafa;
+        }
+
+        textarea:focus {
+            border-color: var(--accent-color);
+            background-color: #ffffff;
+            box-shadow: 0 0 0 3px rgba(0,0,0,0.02);
+        }
+
+        .controls {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            justify-content: space-between;
+            margin-top: 25px;
+        }
+
+        .draw-count-wrapper {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 14px;
+        }
+
+        input[type="number"] {
+            width: 60px;
+            padding: 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            text-align: center;
+            font-size: 14px;
+        }
+
+        button {
+            background-color: var(--accent-color);
+            color: white;
+            border: none;
+            padding: 12px 35px;
+            font-size: 15px;
+            font-weight: 500;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        button:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        #result-section {
+            margin-top: 40px;
+            padding-top: 30px;
+            border-top: 1px solid var(--border-color);
+            display: none; 
+        }
+
+        .result-title {
+            text-align: center;
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin-bottom: 20px;
+        }
+
+        #result-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+        }
+
+        .winner-tag {
+            display: inline-block;
+            padding: 8px 18px;
+            background: #f0f0f0;
+            border: 1px solid #e5e5e5;
+            border-radius: 50px;
+            font-size: 14px;
+            font-weight: 500;
+            animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+            opacity: 0;
+        }
+
+        @keyframes popIn {
+            from { opacity: 0; transform: scale(0.8); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        .error-msg {
+            color: #ff4d4f;
+            font-size: 13px;
+            margin-top: 12px;
+            text-align: center;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>BSC彩票抽奖工具</h1>
+    
+    <div class="input-group">
+        <label>BSC彩票中奖地址</label>
+        <textarea id="data-input" placeholder="请输入各位P小将的地址"></textarea>
+    </div>
+
+    <div class="controls">
+        <div class="draw-count-wrapper">
+            <span>抽取人数</span>
+            <input type="number" id="draw-count" value="1" min="1">
+        </div>
+        <button onclick="executeDraw()">开始抽奖</button>
+    </div>
+
+    <div id="error-msg" class="error-msg"></div>
+
+    <div id="result-section">
+        <div class="result-title">—— 抽取结果 ——</div>
+        <div id="result-list"></div>
+    </div>
+</div>
+
+<script>
+   
+    function shuffle(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+        return array;
+    }
+
+    function executeDraw() {
+        const inputEl = document.getElementById('data-input');
+        const countEl = document.getElementById('draw-count');
+        const errorEl = document.getElementById('error-msg');
+        const sectionEl = document.getElementById('result-section');
+        const listEl = document.getElementById('result-list');
+
+        // 初始化状态
+        errorEl.style.display = 'none';
+        listEl.innerHTML = '';
+
+        // 数据清洗：支持空格、制表符、换行符分隔
+        let rawData = inputEl.value.trim();
+        let candidates = rawData.split(/\s+/).filter(item => item.length > 0);
+        let count = parseInt(countEl.value);
+
+        // 校验逻辑
+        if (candidates.length === 0) {
+            showError("请先输入候选人名单");
+            return;
+        }
+        if (isNaN(count) || count <= 0) {
+            showError("请输入有效的抽取人数");
+            return;
+        }
+        if (count > candidates.length) {
+            showError(`人数不足，当前仅有 ${candidates.length} 名候选人`);
+            return;
+        }
+
+        // 执行公平洗牌
+        const shuffled = shuffle([...candidates]);
+        const winners = shuffled.slice(0, count);
+
+        // UI 展示结果
+        sectionEl.style.display = 'block';
+        winners.forEach((name, index) => {
+            setTimeout(() => {
+                const tag = document.createElement('div');
+                tag.className = 'winner-tag';
+                tag.innerText = name;
+                listEl.appendChild(tag);
+            }, index * 80); // 增加轻微的级联动效
+        });
+    }
+
+    function showError(msg) {
+        const errorEl = document.getElementById('error-msg');
+        errorEl.innerText = msg;
+        errorEl.style.display = 'block';
+    }
+</script>
+
+</body>
+</html>
